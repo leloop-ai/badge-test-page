@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tab test</title>
+<style>
+  body{font:18px/1.4 -apple-system,sans-serif;margin:16px;color:#142C29}
+  h1{font-size:26px;margin:0 0 8px}
+  button{display:block;width:100%;margin:10px 0;padding:13px;font:inherit;font-weight:600;border:0;border-radius:24px;background:#087F6D;color:#fff}
+  button.done{background:#7d9c97}
+  pre{white-space:pre-wrap;font:15px/1.5 ui-monospace,monospace;background:#eef4f2;padding:12px;border-radius:12px}
+  iframe{border:0;width:100%;height:800px}
+</style>
+</head>
+<body>
+<script>
+// Which tab does a browser show when a tab opened by a framed window closes? One file, four roles. It stores nothing and sends nothing.
+const [role, mode] = location.search.slice(1).split('-');
+const here = location.origin + location.pathname;
+const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; document.body.append(e); return e; };
+if (role === 'old') {
+  document.title = 'OLD TAB';
+  document.body.style.background = '#fde8c8';
+  add('h1', 'OLD TAB');
+  add('p', 'Leave this tab open. Use the tabs button to go back to the tab named WEBSITE, then press the next button.');
+} else if (role === 'tab') {
+  document.title = 'SHORT TAB';
+  add('h1', 'Short tab');
+  add('p', 'If this stays open for more than 5 seconds, close it yourself.');
+  const from = window.opener;
+  setTimeout(() => {
+    if (mode === 'old') { window.opener = null; location.replace(here + '?old'); return; }
+    from.postMessage('answer', '*');
+    if (mode === 'a') window.close();
+    if (mode === 'b') {
+      try { from.focus(); } catch {}
+      try { from.top.focus(); } catch {}
+      setTimeout(() => window.close(), 80);
+    }
+    if (mode === 'd') setTimeout(() => window.close(), 1500);
+  }, 300);
+} else if (role === 'frame') {
+  const buttons = [['old', '0. Start: leave an old tab'], ['a', '1. Test A'], ['b', '2. Test B'], ['c', '3. Test C'], ['d', '4. Test D'], ['wa', '5. Open WhatsApp'], ['tg', '6. Open Telegram']];
+  const text = encodeURIComponent('Test message. Do not send.');
+  const out = document.createElement('pre');
+  out.textContent = 'Results\n';
+  let now = null, pressed = 0, left = false;
+  const say = (line) => { out.textContent += line + '\n'; };
+  const secs = () => ((Date.now() - pressed) / 1000).toFixed(1) + ' s';
+  document.addEventListener('visibilitychange', () => {
+    if (now === null) return;
+    if (document.hidden) { left = true; say(now + ': left after ' + secs()); }
+    else { say(now + ': BACK after ' + secs()); now = null; }
+  });
+  for (const [m, label] of buttons) {
+    const b = add('button', label);
+    b.onclick = () => {
+      b.className = 'done'; now = label.slice(0, 1) + ' ' + m; pressed = Date.now(); left = false;
+      if (m === 'wa' || m === 'tg') {
+        setTimeout(() => {
+          try { window.open(m === 'wa' ? 'whatsapp://send?text=' + text : 'tg://msg_url?url=' + text, '_top'); }
+          catch (e) { say(m + ': ' + e.message); }
+        }, 1200);
+        return;
+      }
+      const tab = window.open(here + '?tab-' + m, '_blank');
+      if (!tab) { say(now + ': no tab'); return; }
+      if (m === 'c') {
+        const heard = (e) => { if (e.source !== tab) return; removeEventListener('message', heard); setTimeout(() => tab.close(), 50); };
+        addEventListener('message', heard);
+      }
+    };
+  }
+  document.body.append(out);
+} else {
+  document.title = 'WEBSITE';
+  add('h1', 'WEBSITE');
+  const f = document.createElement('iframe');
+  f.src = here + '?frame';
+  document.body.append(f);
+}
+</script>
+</body>
+</html>
