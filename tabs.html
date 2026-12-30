@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Tab test</title>
+<title>Tab test 2</title>
 <style>
   body{font:18px/1.4 -apple-system,sans-serif;margin:16px;color:#142C29}
   h1{font-size:26px;margin:0 0 8px}
@@ -19,6 +19,11 @@
 // Which tab does a browser show when a tab opened by a framed window closes? One file, four roles. It stores nothing and sends nothing.
 const [role, mode] = location.search.slice(1).split('-');
 const here = location.origin + location.pathname;
+const text = encodeURIComponent('Test message. Do not send.');
+const APP = {
+  wa: { own: 'whatsapp://send?text=' + text, web: 'https://api.whatsapp.com/send/?text=' + text },
+  tg: { own: 'tg://msg_url?url=' + text, web: 'https://t.me/share/url?url=' + text },
+};
 const add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; document.body.append(e); return e; };
 if (role === 'old') {
   document.title = 'OLD TAB';
@@ -28,22 +33,22 @@ if (role === 'old') {
 } else if (role === 'tab') {
   document.title = 'SHORT TAB';
   add('h1', 'Short tab');
-  add('p', 'If this stays open for more than 5 seconds, close it yourself.');
+  add('p', 'If the app did not open, or this page is still here when you come back, close it yourself.');
   const from = window.opener;
   setTimeout(() => {
-    if (mode === 'old') { window.opener = null; location.replace(here + '?old'); return; }
-    from.postMessage('answer', '*');
-    if (mode === 'a') window.close();
-    if (mode === 'b') {
-      try { from.focus(); } catch {}
-      try { from.top.focus(); } catch {}
-      setTimeout(() => window.close(), 80);
-    }
-    if (mode === 'd') setTimeout(() => window.close(), 1500);
+    if (mode === 'z') { from.postMessage('answer', '*'); window.close(); return; }
+    // The app's own address, from this tab; the tab goes once the app has come to the front.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) window.close(); });
+    window.opener = null;
+    location.href = APP[mode].own;
   }, 300);
 } else if (role === 'frame') {
-  const buttons = [['old', '0. Start: leave an old tab'], ['a', '1. Test A'], ['b', '2. Test B'], ['c', '3. Test C'], ['d', '4. Test D'], ['wa', '5. Open WhatsApp'], ['tg', '6. Open Telegram']];
-  const text = encodeURIComponent('Test message. Do not send.');
+  const buttons = [
+    ['link-wa', '1. WhatsApp'], ['link-tg', '2. Telegram'],
+    ['own-wa', '3. WhatsApp'], ['own-tg', '4. Telegram'],
+    ['tab-wa', '5. WhatsApp'], ['tab-tg', '6. Telegram'],
+    ['tab-z', '7. Last test'],
+  ];
   const out = document.createElement('pre');
   out.textContent = 'Results\n';
   let now = null, pressed = 0, left = false;
@@ -58,19 +63,14 @@ if (role === 'old') {
     const b = add('button', label);
     b.onclick = () => {
       b.className = 'done'; now = label.slice(0, 1) + ' ' + m; pressed = Date.now(); left = false;
-      if (m === 'wa' || m === 'tg') {
-        setTimeout(() => {
-          try { window.open(m === 'wa' ? 'whatsapp://send?text=' + text : 'tg://msg_url?url=' + text, '_top'); }
-          catch (e) { say(m + ': ' + e.message); }
-        }, 1200);
-        return;
-      }
-      const tab = window.open(here + '?tab-' + m, '_blank');
-      if (!tab) { say(now + ': no tab'); return; }
-      if (m === 'c') {
-        const heard = (e) => { if (e.source !== tab) return; removeEventListener('message', heard); setTimeout(() => tab.close(), 50); };
-        addEventListener('message', heard);
-      }
+      const [how, app] = m.split('-');
+      if (how === 'link') {
+        // An ordinary link to the app's web address, pressed within the tap: iOS may hand it to the app without asking.
+        const a = document.createElement('a');
+        a.href = APP[app].web; a.target = '_blank'; a.rel = 'noreferrer';
+        a.click();
+      } else if (how === 'own') window.open(APP[app].own, '_top');
+      else if (!window.open(here + '?tab-' + app, '_blank')) say(now + ': no tab');
     };
   }
   document.body.append(out);
